@@ -97,7 +97,7 @@ Join the community on [Discord](https://discord.com/invite/UyY4PY768V) to sugges
 
 ## 📦 AppImage (unofficial fork build)
 
-This fork adds an AppImage build. A scheduled GitHub Actions workflow watches the upstream repository and, for every new upstream release, publishes an AppImage here as a [release](../../releases/latest) with the same version tag. In addition, each push to `master` updates the rolling [continuous](../../releases/tag/continuous) pre-release.
+This fork adds an AppImage build. A scheduled GitHub Actions workflow watches the upstream repository and, for every new upstream release, publishes an AppImage here as a [release](../../releases/latest) with the same version tag.
 
 To build it locally you only need `podman` or `docker`:
 
