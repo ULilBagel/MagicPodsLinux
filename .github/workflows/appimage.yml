@@ -57,5 +57,7 @@ jobs:
           sleep 5
           gh release create continuous dist/* \
             --target "$GITHUB_SHA" \
+            --prerelease \
+            --latest=false \
             --title "MagicPods AppImage (continuous)" \
             --notes "Unofficial AppImage built automatically from ${GITHUB_SHA}. Download the .AppImage file, make it executable and run it."

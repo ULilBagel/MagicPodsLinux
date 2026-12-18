@@ -1,0 +1,128 @@
+name: Upstream release
+
+# Checks the upstream repository for a new release. When there is one that
+# this fork has not packaged yet, builds an AppImage from exactly that
+# upstream tag and publishes it here as a release with the same tag.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag to build (default, latest upstream release)
+        required: false
+      force:
+        description: Rebuild even if this fork already has that release
+        type: boolean
+        default: false
+
+env:
+  UPSTREAM_REPO: steam3d/MagicPodsLinux
+
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          tag="$INPUT_TAG"
+          if [[ -z "$tag" ]]; then
+            tag="$(gh release view --repo "$UPSTREAM_REPO" --json tagName --jq .tagName)"
+          fi
+          # The tag comes from another repository, treat it as untrusted.
+          if [[ ! "$tag" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+            echo "Refusing unexpected tag name: $tag" >&2
+            exit 1
+          fi
+          if [[ "$tag" == continuous ]]; then
+            echo "Tag name collides with the rolling release" >&2
+            exit 1
+          fi
+          build=true
+          if [[ "$INPUT_FORCE" != true ]] \
+              && gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            build=false
+            echo "Release $tag already exists here, nothing to do."
+          else
+            echo "Building upstream release $tag."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The fork's default branch, for the packaging files.
+      - uses: actions/checkout@v4
+        with:
+          path: fork
+          fetch-depth: 0
+
+      - name: Fetch upstream tag
+        working-directory: fork
+        run: |
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPO}.git" \
+            "+refs/tags/${TAG}:refs/tags/${TAG}"
+          # Make sure the tag exists in this fork so the release can use it.
+          git push origin "refs/tags/${TAG}"
+          git worktree add --detach "$GITHUB_WORKSPACE/src" "refs/tags/${TAG}"
+          git -C "$GITHUB_WORKSPACE/src" submodule update --init --recursive
+
+      - name: Add packaging files
+        run: |
+          rm -rf src/packaging/appimage
+          mkdir -p src/packaging
+          cp -a fork/packaging/appimage src/packaging/appimage
+          cp -a fork/build-appimage.sh fork/.dockerignore src/
+
+      - name: Build AppImage
+        working-directory: src
+        env:
+          CONTAINER_ENGINE: docker
+          UPDATE_INFORMATION: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|MagicPods-*x86_64.AppImage.zsync
+        run: ./build-appimage.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagicPods-AppImage-${{ needs.check.outputs.tag }}
+          path: src/dist/*
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          notes="Unofficial AppImage of MagicPods ${TAG}, built automatically from the upstream release https://github.com/${UPSTREAM_REPO}/releases/tag/${TAG}
+
+          Download the .AppImage file, make it executable and run it."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" src/dist/* --clobber
+          else
+            gh release create "$TAG" src/dist/* \
+              --verify-tag \
+              --latest \
+              --title "MagicPods ${TAG} AppImage" \
+              --notes "$notes"
+          fi
