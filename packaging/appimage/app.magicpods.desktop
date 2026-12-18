@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MagicPods
+Comment=The control center for your Bluetooth headphones
+Exec=magicpods
+Icon=app.magicpods
+Terminal=false
+Categories=Utility;
+StartupWMClass=MagicPods

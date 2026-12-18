@@ -1,0 +1,19 @@
+#!/bin/sh
+# AppImage entry point for MagicPods.
+set -e
+
+HERE="$(dirname "$(readlink -f "$0")")"
+
+export APPDIR="${APPDIR:-$HERE}"
+
+# Private libraries of the bundled MagicPodsCore backend. The frontend puts
+# this on LD_LIBRARY_PATH for the backend process only.
+export MAGICPODSCORE_LIBDIR="$HERE/usr/bin/modules/lib"
+
+# The app writes its menu and autostart entries with this path. Point it at
+# the AppImage file, not at the temporary mount point.
+if [ -n "$APPIMAGE" ]; then
+    export CQT_RUN_FILE="$APPIMAGE"
+fi
+
+exec "$HERE/usr/bin/magicpods" "$@"

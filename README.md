@@ -94,3 +94,16 @@ Customize your AirPods and Beats without ever needing an iPhone.
 ## 🧪 Ideas and bugs
 
 Join the community on [Discord](https://discord.com/invite/UyY4PY768V) to suggest ideas or report issues.
+
+## 📦 AppImage (unofficial fork build)
+
+This fork adds an AppImage build. Each push to `master` builds one with GitHub Actions and publishes it to the rolling [continuous release](../../releases/tag/continuous).
+
+To build it locally you only need `podman` or `docker`:
+
+```bash
+git submodule update --init --recursive
+./build-appimage.sh
+```
+
+The result is written to `dist/MagicPods-<version>-x86_64.AppImage`. It bundles Qt and the MagicPodsCore backend and needs glibc 2.35 or newer (Ubuntu 22.04 and later).
